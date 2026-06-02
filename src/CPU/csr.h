@@ -26,9 +26,13 @@ class CSR{
     uint32_t mcause = 0;
     uint32_t stval = 0;
     uint32_t mcounter = 0;
-    uint32_t time = 0;
+    uint64_t time64 = 0;
     uint32_t sscratch = 0;
     uint32_t mscratch = 0;
+    uint32_t stimecmp  = 0xFFFFFFFF;
+    uint32_t stimecmph = 0xFFFFFFFF;
+    uint32_t menvcfg  = 0;
+    uint32_t menvcfgh = 0;
   private:
     MEM& memory;
 };

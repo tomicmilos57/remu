@@ -73,6 +73,8 @@ private:
   void execute_instruction(instruction inst);
   void handle_s_interrupt();
   void handle_m_interrupt();
+  void tick_time();
+  void check_timer_interrupt();
 };
 
 

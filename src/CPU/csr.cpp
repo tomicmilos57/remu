@@ -1,4 +1,5 @@
 #include "csr.h"
+#include <limits.h>
 
 
 void CSR::set(uint32_t sel, uint32_t value) {
@@ -25,9 +26,14 @@ void CSR::set(uint32_t sel, uint32_t value) {
         case 0x342: mcause = value; break;
         case 0x143: stval = value; break;
         case 0x306: mcounter = value; break;
-        case 0xC01: time = value; break;
+        case 0xC01: /*time has URO privilage*/ break;
+        case 0xC81: /*time has URO privilage*/ break;
         case 0x140: sscratch = value; break;
         case 0x340: mscratch = value; break;
+        case 0x14D: stimecmp  = value; break;
+        case 0x15D: stimecmph = value; break;
+        case 0x30A: menvcfg  = value; break;
+        case 0x31A: menvcfgh = value; break;
     }
 }
 
@@ -50,9 +56,14 @@ uint32_t CSR::read(uint32_t sel) const {
         case 0x342: return mcause;
         case 0x143: return stval;
         case 0x306: return mcounter;
-        case 0xC01: return time;
+        case 0xC01: return time64 & (uint64_t)UINT32_MAX;
+        case 0xC81: return time64 >> 32;
         case 0x140: return sscratch;
         case 0x340: return mscratch;
+        case 0x14D: return stimecmp;
+        case 0x15D: return stimecmph;
+        case 0x30A: return menvcfg;
+        case 0x31A: return menvcfgh;
         default: return 0;
     }
 }

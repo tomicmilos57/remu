@@ -31,7 +31,10 @@ bool CPU::execute(){
 
   execute_instruction(inst);
   regfile[0] = 0;
- 
+
+  tick_time();
+  check_timer_interrupt();
+
   return true;
 }
 
@@ -74,7 +77,7 @@ void CPU::info_csr_registers(){
   print_csr("mcause",     csr.mcause, ofile);
   print_csr("stval",      csr.stval, ofile);
   print_csr("mcounter",   csr.mcounter, ofile);
-  print_csr("time",       csr.time, ofile);
+  print_csr("time",       csr.time64, ofile);
   print_csr("sscratch",   csr.sscratch, ofile);
   print_csr("mscratch",   csr.mscratch, ofile);
 }
@@ -177,6 +180,18 @@ bool CPU::handle_interrupt(){
       if ((csr.mie & (1 << 7)) && (csr.mstatus & (1 << 3))) {
         handle_m_interrupt();
       }
+    }
+  }
+
+  // -------------------
+  // SSTC
+  // -------------------
+  else if (trap_cause == 0x80000005) {
+    if ((csr.sie & (1 << 5)) && (csr.sstatus & (1 << 1))) {
+      handle_s_interrupt();
+    }
+    else if ((csr.mie & (1 << 5)) && (csr.mstatus & (1 << 3))) {
+      handle_m_interrupt();
     }
   }
 
@@ -371,4 +386,27 @@ CPU::instruction CPU::decode_instruction() {
   info_csr_registers();
   exit(-1);
   return i_invalid_instruction;
+}
+
+int delay = 0;
+void CPU::tick_time(){
+  if (delay == 10){
+    csr.time64++;
+    delay = 0;
+  }
+  delay++;
+}
+
+void CPU::check_timer_interrupt(){
+  if (!(csr.menvcfgh & (1u << 31))) {
+    return;
+  }
+
+  uint64_t stimecmp64 = ((uint64_t)csr.stimecmph << 32) | csr.stimecmp;
+
+  if (csr.time64 >= stimecmp64) {
+    if (trap_cause == 0) trap_cause = 0x80000005;
+  } else {
+    if (trap_cause == 0x80000005) trap_cause = 0;
+  }
 }
