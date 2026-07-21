@@ -4,20 +4,37 @@
 #include <termios.h>
 #include <fcntl.h>
 #define UART_IRQ 10
+#define BAUDRATE 115200
+#define UART_POLL_INTERVAL 50000000 * 10 / BAUDRATE
 
-Console::Console(PLIC& plic, UART& uart) : plic(plic), uart(uart) {}
+Console::Console(PLIC& plic, UART& uart) : plic(plic), uart(uart) {
+  setNonBlockingInput(true);
+}
 
-Console::~Console() {}
+Console::~Console() {
+  setNonBlockingInput(false);
+}
 
 void Console::simulate_input(){
-  setNonBlockingInput(true);
 
   char c;
   if (read(STDIN_FILENO, &c, 1) > 0) {
     send_char(c);
   }
 
-  setNonBlockingInput(false);
+}
+
+void Console::update(uint64_t cycles){
+  if (cycles - last_poll < UART_POLL_INTERVAL)
+    return;
+
+  last_poll = cycles;
+
+  char c;
+  if (read(STDIN_FILENO, &c, 1) > 0) {
+    send_char(c);
+  }
+
 }
 
 void Console::send_char(char c){

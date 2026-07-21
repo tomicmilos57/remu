@@ -15,7 +15,7 @@ CPU::~CPU(){
   }
 }
 
-bool CPU::execute(){
+int CPU::execute(){
   this->ir = memory.fetch_word(this->pc);
   instruction_number++;
 
@@ -35,7 +35,7 @@ bool CPU::execute(){
   tick_time();
   check_timer_interrupt();
 
-  return true;
+  return 5;
 }
 
 void CPU::info_registers(){

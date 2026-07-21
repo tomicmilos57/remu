@@ -14,7 +14,7 @@ public:
   CPU(MEM& memory, uint32_t pc);
   ~CPU();
 
-  bool execute();
+  int execute();
   bool handle_interrupt();
   void info_registers();
   void info_csr_registers();

@@ -30,21 +30,25 @@ int main(){
 
   Console console(plic, uart);
 
-  int count = 0;
+  //int count = 0;
+  int cycles = 0;
   while (true) {
-    if(count >= 10000) {
-      console.simulate_input();
-      sd_card.simulate_sd_card();
-      count = 0;
-    }
-    cpu.execute();
+    //if(count >= 10000) {
+    //  console.simulate_input();
+    //  sd_card.simulate_sd_card();
+    //  count = 0;
+    //}
+    int elapsed = cpu.execute();
     cpu.handle_interrupt();
+    cycles += elapsed;
+    console.update(cycles);
+    sd_card.update(cycles);
     //cpu.info_pc();
     //cpu.info_ir();
     //cpu.info_instruction_number();
     //cpu.info_registers();
     //cpu.info_csr_registers();
-    count++;
+    //count++;
   }
   //cpu.info_unpriv_test();
 

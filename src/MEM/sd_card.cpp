@@ -5,6 +5,7 @@
 #define SD_CARD_ADDRESS 0x00000200UL
 #define SD_CARD_OPERATION 0x00000204UL
 #define BSIZE 512
+#define SD_CARD_WAIT_TIME_CYCLES BSIZE * 4
 
 SD_CARD::SD_CARD(){
   this->size = BSIZE + 4 + 1; //(1024B)Buffer + (4B)Address + (1B)OP
@@ -52,6 +53,44 @@ void SD_CARD::simulate_sd_card(){
 
     memory[SD_CARD_OPERATION] = 0x00;
   }
+}
+
+void SD_CARD::update(uint64_t cycle){
+  uint8_t request = memory[SD_CARD_OPERATION];
+
+  if (!busy) {
+    if (request == 0x00)
+      return;
+
+    busy = true;
+    last_cycle = cycle;
+    return;
+  }
+
+  uint64_t elapsed = cycle - last_cycle;
+  if (elapsed < SD_CARD_WAIT_TIME_CYCLES)
+    return;
+
+  if(request == 0x01){ //READ
+    uint32_t blockno = fetch_local_word(SD_CARD_ADDRESS);
+    uint32_t address = blockno;
+
+    for (int i = 0; i < BSIZE; i++) {
+      memory[i] = disk_memory[address+i];
+    }
+
+  }
+  else if (request == 0x02) { //WRITE
+    uint32_t blockno = fetch_local_word(SD_CARD_ADDRESS);
+    uint32_t address = blockno;
+
+    for (int i = 0; i < BSIZE; i++) {
+      disk_memory[address+i] = memory[i];
+    }
+
+  }
+    memory[SD_CARD_OPERATION] = 0x00;
+    busy = false;
 }
 
 uint32_t SD_CARD::fetch_local_word(uint32_t address){
