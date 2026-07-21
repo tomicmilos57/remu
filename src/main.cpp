@@ -17,6 +17,9 @@ int main(){
   RAM test_memory(1024);
   mem_map.register_device(test_memory, 0x60000000);
 
+  EXIT exit_memory;
+  mem_map.register_device(exit_memory, 0x00100000);
+
   UART uart;
   mem_map.register_device(uart, 0x10000000);
 
@@ -33,16 +36,19 @@ int main(){
   //int count = 0;
   int cycles = 0;
   while (true) {
+    //cpu.execute();
     //if(count >= 10000) {
     //  console.simulate_input();
     //  sd_card.simulate_sd_card();
     //  count = 0;
     //}
+
     int elapsed = cpu.execute();
     cpu.handle_interrupt();
     cycles += elapsed;
     console.update(cycles);
     sd_card.update(cycles);
+
     //cpu.info_pc();
     //cpu.info_ir();
     //cpu.info_instruction_number();

@@ -57,6 +57,43 @@ GPU::GPU(std::string filename){
 
 }
 
+EXIT::EXIT(){
+  this->memory = new uint8_t[4];
+  this->size = 4;
+}
+
+bool EXIT::should_exit(){
+    uint32_t value =
+        memory[0] |
+        (memory[1] << 8) |
+        (memory[2] << 16) |
+        (memory[3] << 24);
+
+    return value == 0x5555;
+}
+
+void EXIT::store_byte(uint32_t address, uint8_t byte){
+  memory[address] = byte;
+  if (should_exit())
+    exit(0);
+}
+
+void EXIT::store_half(uint32_t address, uint16_t half){
+  memory[address] = half & 0xFF;
+  memory[address + 1] = (half >> 8) & 0xFF;
+  if (should_exit())
+    exit(0);
+}
+
+void EXIT::store_word(uint32_t address, uint32_t word){
+  memory[address] = word & 0xFF;
+  memory[address + 1] = (word >> 8) & 0xFF;
+  memory[address + 2] = (word >> 16) & 0xFF;
+  memory[address + 3] = (word >> 24) & 0xFF;
+  if (should_exit())
+    exit(0);
+}
+
 int Device::get_size(){
   return size;
 }
