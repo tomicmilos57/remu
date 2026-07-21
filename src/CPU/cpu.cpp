@@ -29,13 +29,13 @@ int CPU::execute(){
     }
   }
 
-  execute_instruction(inst);
+  int elapsed = execute_instruction(inst);
   regfile[0] = 0;
 
   tick_time();
   check_timer_interrupt();
 
-  return 5;
+  return elapsed;
 }
 
 void CPU::info_registers(){

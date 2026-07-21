@@ -70,7 +70,7 @@ private:
   std::vector<Breakpoint*> breakpoints;
 
   instruction decode_instruction();
-  void execute_instruction(instruction inst);
+  int execute_instruction(instruction inst);
   void handle_s_interrupt();
   void handle_m_interrupt();
   void tick_time();
