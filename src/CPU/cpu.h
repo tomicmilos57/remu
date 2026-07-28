@@ -2,6 +2,7 @@
 #define CPU_h
 #include "../MEM/mem.h"
 #include "csr.h"
+#include <chrono>
 #include <cstdint>
 #include <string>
 #include <fstream>
@@ -60,6 +61,10 @@ private:
   uint32_t instruction_number = 0;
   uint32_t mode = 0;
   uint32_t trap_cause = 0;
+  uint32_t time_update_counter = 0;
+  bool time_started = false;
+  std::chrono::steady_clock::time_point time_epoch =
+      std::chrono::steady_clock::now();
 
   std::ofstream ofile;
 

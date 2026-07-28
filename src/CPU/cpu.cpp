@@ -2,6 +2,8 @@
 #include <iostream>
 #include <iomanip>
 
+#define TIME_INTERVAL 1024
+
 CPU::CPU(MEM& memory) : memory(memory), csr(CSR(memory)) {
   ofile.open("log.txt");
 }
@@ -187,7 +189,7 @@ bool CPU::handle_interrupt(){
   // SSTC
   // -------------------
   else if (trap_cause == 0x80000005) {
-    if ((csr.sie & (1 << 5)) && (csr.sstatus & (1 << 1))) {
+    if (mode <= 1 && (csr.sie & (1 << 5)) && (csr.sstatus & (1 << 1))) {
       handle_s_interrupt();
     }
     else if ((csr.mie & (1 << 5)) && (csr.mstatus & (1 << 3))) {
@@ -388,17 +390,25 @@ CPU::instruction CPU::decode_instruction() {
   return i_invalid_instruction;
 }
 
-int delay = 0;
 void CPU::tick_time(){
-  if (delay == 10){
-    csr.time64++;
-    delay = 0;
+
+  if(!time_started){
+    if(csr.stimecmph == 0xFFFFFFFF)
+      return;
+    time_epoch = std::chrono::steady_clock::now();
+    time_started = true;
   }
-  delay++;
+
+  if(++time_update_counter < TIME_INTERVAL)
+    return;
+  time_update_counter = 0;
+
+  uint64_t elapsed_microseconds = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - time_epoch).count();
+  csr.time64 = elapsed_microseconds * 10;
 }
 
 void CPU::check_timer_interrupt(){
-  if (!(csr.menvcfgh & (1u << 31))) {
+  if (!(csr.menvcfgh & (1u << 31)) || csr.stvec == 0) {
     return;
   }
 
