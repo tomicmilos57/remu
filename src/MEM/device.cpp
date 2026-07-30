@@ -4,7 +4,7 @@
 RAM::RAM(int size, std::string filename){
 
   //Allocate RAM memory
-  this->memory = new uint8_t[size];
+  this->memory = new uint8_t[size]();
   this->size = size;
 
   //Open bin file
@@ -15,6 +15,8 @@ RAM::RAM(int size, std::string filename){
   file.seekg(0, std::ios::end);
   std::streamsize filesize = file.tellg();
   file.seekg(0, std::ios::beg);
+
+  if (filesize > size) throw std::runtime_error("File does not fit in RAM.");
 
   //Read bin file inside memory
   if (!file.read(reinterpret_cast<char*>(memory), filesize)) throw std::runtime_error("Error reading file.");
@@ -24,7 +26,7 @@ RAM::RAM(int size, std::string filename){
 RAM::RAM(int size){
 
   //Allocate RAM memory
-  this->memory = new uint8_t[size];
+  this->memory = new uint8_t[size]();
   this->size = size;
 }
 
@@ -32,7 +34,7 @@ GPU::GPU(){
   int size = 16 * 1024;
 
   //Allocate GPU memory
-  this->memory = new uint8_t[size];
+  this->memory = new uint8_t[size]();
   this->size = size;
 }
 
@@ -40,7 +42,7 @@ GPU::GPU(std::string filename){
   int size = 16 * 1024;
 
   //Allocate GPU memory
-  this->memory = new uint8_t[size];
+  this->memory = new uint8_t[size]();
   this->size = size;
 
   //Open bin file
@@ -52,13 +54,15 @@ GPU::GPU(std::string filename){
   std::streamsize filesize = file.tellg();
   file.seekg(0, std::ios::beg);
 
+  if (filesize > size) throw std::runtime_error("File does not fit in GPU memory.");
+
   //Read bin file inside memory
   if (!file.read(reinterpret_cast<char*>(memory), filesize)) throw std::runtime_error("Error reading file.");
 
 }
 
 EXIT::EXIT(){
-  this->memory = new uint8_t[4];
+  this->memory = new uint8_t[4]();
   this->size = 4;
 }
 
@@ -99,7 +103,7 @@ int Device::get_size(){
 }
 
 Device::~Device(){
-  delete memory;
+  delete[] memory;
 }
 
 uint8_t Device::fetch_byte(uint32_t address){

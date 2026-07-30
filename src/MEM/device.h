@@ -18,7 +18,7 @@ class Device {
     int get_size();
     virtual ~Device();
   protected:
-    uint8_t *memory;
+    uint8_t *memory = nullptr;
     int size = 0;
 };
 

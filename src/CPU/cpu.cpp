@@ -4,10 +4,10 @@
 
 #define TIME_INTERVAL 1024
 
-CPU::CPU(MEM& memory) : memory(memory), csr(CSR(memory)) {
+CPU::CPU(MEM& memory) : memory(memory) {
   ofile.open("log.txt");
 }
-CPU::CPU(MEM& memory, uint32_t pc) : memory(memory), pc(pc), csr(CSR(memory)) {
+CPU::CPU(MEM& memory, uint32_t pc) : memory(memory), pc(pc) {
   ofile.open("log.txt");
 }
 CPU::~CPU(){
@@ -18,7 +18,7 @@ CPU::~CPU(){
 }
 
 int CPU::execute(){
-  this->ir = memory.fetch_word(this->pc);
+  this->ir = memory.fetch_word(resolve_address(this->pc));
   instruction_number++;
 
   CPU::instruction inst = decode_instruction();
@@ -113,13 +113,13 @@ void CPU::info_unpriv_test(){
   };
 
   for (int i = 0; i <= 44; ++i) {
-    uint32_t result = memory.fetch_word(0x60000000 + i);
+    uint32_t result = memory.fetch_word(resolve_address(0x60000000 + i));
 
     std::string passed = "FAILED ";
     if(result & 0x1)
       passed = "PASSED ";
 
-    ofile << "TEST " << std::dec << i  << " " << test_names[i] << " " << passed << ": 0x" << std::hex << std::setw(8) << std::setfill('0') << memory.fetch_word(0x60000000 + i) << std::endl;
+    ofile << "TEST " << std::dec << i  << " " << test_names[i] << " " << passed << ": 0x" << std::hex << std::setw(8) << std::setfill('0') << result << std::endl;
 
   }
 }
@@ -235,7 +235,7 @@ void CPU::handle_m_interrupt(){
     | (0 << 4)
     | (csr.mstatus & 0x7);
 
-  csr.sstatus = new_mstatus;
+  csr.mstatus = new_mstatus;
   csr.mepc = pc;
   csr.mcause = trap_cause;
   pc = csr.mtvec;
@@ -420,3 +420,34 @@ void CPU::check_timer_interrupt(){
     if (trap_cause == 0x80000005) trap_cause = 0;
   }
 }
+
+uint32_t CPU::resolve_address(uint32_t vaddr) {
+  if (csr.satp == 0)
+    return vaddr;
+
+  uint32_t vpn1 = (vaddr >> 22) & 0x3FF;
+  uint32_t vpn0 = (vaddr >> 12) & 0x3FF;
+  uint32_t offset = vaddr & 0xFFF;
+
+  uint32_t root_ppn = csr.satp & 0x003FFFFF;
+  uint32_t l1_addr = (root_ppn << 12) + vpn1 * 4;
+
+  uint32_t l1_pte = memory.fetch_word(l1_addr);
+  if ((l1_pte & 0x1) == 0) {
+    printf("Invalid level-1 PTE\n");
+    exit(-1);
+  }
+
+  uint32_t l1_ppn = (l1_pte >> 10) & 0xFFFFF;
+  uint32_t l2_addr = (l1_ppn << 12) + vpn0 * 4;
+
+  uint32_t l2_pte = memory.fetch_word(l2_addr);
+  if ((l2_pte & 0x1) == 0 || ((l2_pte >> 1) & 0x7) == 0) {
+    printf("Invalid or non-leaf level-2 PTE\n");
+    exit(-1);
+  }
+
+  uint32_t page_ppn = (l2_pte >> 10) & 0xFFFFF;
+  return (page_ppn << 12) + offset;
+}
+

@@ -14,7 +14,9 @@ class SD_CARD : public Device{
     uint64_t last_cycle = 0;
     bool busy = false;
     uint8_t *disk_memory;
+    uint64_t disk_size = 0;
     uint32_t fetch_local_word(uint32_t address);
+    void persist_block(uint32_t address);
 };
 
 #endif

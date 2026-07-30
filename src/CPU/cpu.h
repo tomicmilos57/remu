@@ -59,7 +59,7 @@ private:
   uint32_t pc = 0x00000000;
   uint32_t ir = 0;
   uint32_t instruction_number = 0;
-  uint32_t mode = 0;
+  uint32_t mode = 3;
   uint32_t trap_cause = 0;
   uint32_t time_update_counter = 0;
   bool time_started = false;
@@ -80,6 +80,7 @@ private:
   void handle_m_interrupt();
   void tick_time();
   void check_timer_interrupt();
+  uint32_t resolve_address(uint32_t vaddr);
 };
 
 

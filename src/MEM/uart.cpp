@@ -10,13 +10,13 @@
 
 UART::UART(){
   this->size = 6;
-  this->memory = new uint8_t[6];
+  this->memory = new uint8_t[6]();
 }
 
 void UART::store_byte(uint32_t address, uint8_t value){
   //std::cout << "UART store_byte ADDR: " << address << ", VALUE: " << value << std::endl;
   if (address == RHR) {
-    std::cout << value;
+    std::cout << value << std::flush;
   }
    memory[address] = value;
 }

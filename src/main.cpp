@@ -8,11 +8,10 @@
 
 int main(){
 
-  RAM ram_memory(8*1024*1024, "misc/kernel.bin");
-  GPU gpu_memory;
   MEM mem_map;
+
+  RAM ram_memory(8*1024*1024, "misc/kernel.bin");
   mem_map.register_device(ram_memory, 0x80000000);
-  mem_map.register_device(gpu_memory, 0x20000000);
 
   RAM test_memory(1024);
   mem_map.register_device(test_memory, 0x60000000);
@@ -34,7 +33,7 @@ int main(){
   Console console(plic, uart);
 
   //int count = 0;
-  int cycles = 0;
+  uint64_t cycles = 0;
   while (true) {
     //cpu.execute();
     //if(count >= 10000) {
