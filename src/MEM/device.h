@@ -16,6 +16,10 @@ class Device {
 
     uint32_t get_base();
     int get_size();
+
+    virtual bool is_plain_memory() const { return false; }
+    uint8_t* raw() { return memory; }
+
     virtual ~Device();
   protected:
     uint8_t *memory = nullptr;
@@ -27,6 +31,7 @@ class RAM : public Device{
     RAM(int size, std::string filename);
     RAM(int size);
 
+    bool is_plain_memory() const override { return true; }
   private:
 };
 

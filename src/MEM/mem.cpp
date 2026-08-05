@@ -28,6 +28,24 @@ MEM::Module* MEM::get_device(uint32_t address, uint32_t access_size) {
   return nullptr;
 }
 
+uint8_t* MEM::host_page(uint32_t paddr) {
+
+  for(Module* module : registered_devices) {
+    uint64_t base = module->base;
+    uint64_t end  = base + module->dev->get_size();
+
+    if (paddr < base || (uint64_t)paddr + 4096 > end)
+      continue;
+
+    if (!module->dev->is_plain_memory())
+      return nullptr;
+
+    return module->dev->raw() + (paddr - base);
+  }
+
+  return nullptr;
+}
+
 uint8_t MEM::fetch_byte(uint32_t address) {
   if (auto module = get_device(address, 1))
     return module->dev->fetch_byte(address - module->base);

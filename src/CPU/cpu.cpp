@@ -6,9 +6,11 @@
 
 CPU::CPU(MEM& memory) : memory(memory) {
   ofile.open("log.txt");
+  tlb_flush();
 }
 CPU::CPU(MEM& memory, uint32_t pc) : memory(memory), pc(pc) {
   ofile.open("log.txt");
+  tlb_flush();
 }
 CPU::~CPU(){
   ofile.close();
@@ -18,7 +20,7 @@ CPU::~CPU(){
 }
 
 int CPU::execute(){
-  this->ir = memory.fetch_word(resolve_address(this->pc));
+  this->ir = read32(this->pc);
   instruction_number++;
 
   CPU::instruction inst = decode_instruction();
@@ -422,32 +424,120 @@ void CPU::check_timer_interrupt(){
 }
 
 uint32_t CPU::resolve_address(uint32_t vaddr) {
-  if (csr.satp == 0)
-    return vaddr;
-
-  uint32_t vpn1 = (vaddr >> 22) & 0x3FF;
-  uint32_t vpn0 = (vaddr >> 12) & 0x3FF;
+  uint32_t vpn    = vaddr >> 12;
+  uint32_t idx    = vpn & (TLB_SIZE - 1);
   uint32_t offset = vaddr & 0xFFF;
 
-  uint32_t root_ppn = csr.satp & 0x003FFFFF;
-  uint32_t l1_addr = (root_ppn << 12) + vpn1 * 4;
+  if (tlb_tag[idx] == vpn)
+    return tlb_ppn[idx] | offset;
 
-  uint32_t l1_pte = memory.fetch_word(l1_addr);
-  if ((l1_pte & 0x1) == 0) {
-    printf("Invalid level-1 PTE\n");
-    exit(-1);
+  uint32_t page_base;
+
+  if (csr.satp == 0) {
+    page_base = vaddr & ~0xFFFu;
+  }
+  else {
+    uint32_t vpn1 = (vaddr >> 22) & 0x3FF;
+    uint32_t vpn0 = (vaddr >> 12) & 0x3FF;
+
+    uint32_t root_ppn = csr.satp & 0x003FFFFF;
+    uint32_t l1_addr = (root_ppn << 12) + vpn1 * 4;
+
+    uint32_t l1_pte = memory.fetch_word(l1_addr);
+    if ((l1_pte & 0x1) == 0) {
+      printf("Invalid level-1 PTE\n");
+      exit(-1);
+    }
+
+    uint32_t l1_ppn = (l1_pte >> 10) & 0xFFFFF; uint32_t l2_addr = (l1_ppn << 12) + vpn0 * 4;
+    uint32_t l2_pte = memory.fetch_word(l2_addr);
+    if ((l2_pte & 0x1) == 0 || ((l2_pte >> 1) & 0x7) == 0) {
+      printf("Invalid or non-leaf level-2 PTE\n");
+      exit(-1);
+    }
+
+    uint32_t page_ppn = (l2_pte >> 10) & 0xFFFFF;
+    page_base = page_ppn << 12;
   }
 
-  uint32_t l1_ppn = (l1_pte >> 10) & 0xFFFFF;
-  uint32_t l2_addr = (l1_ppn << 12) + vpn0 * 4;
+  tlb_tag[idx]  = vpn;
+  tlb_ppn[idx]  = page_base;
+  tlb_host[idx] = memory.host_page(page_base);
 
-  uint32_t l2_pte = memory.fetch_word(l2_addr);
-  if ((l2_pte & 0x1) == 0 || ((l2_pte >> 1) & 0x7) == 0) {
-    printf("Invalid or non-leaf level-2 PTE\n");
-    exit(-1);
+  return page_base | offset;
+}
+
+uint8_t* CPU::host_ptr(uint32_t vaddr) {
+  uint32_t vpn = vaddr >> 12;
+  uint32_t idx = vpn & (TLB_SIZE - 1);
+
+  if (tlb_tag[idx] != vpn)
+    resolve_address(vaddr);
+
+  if (!tlb_host[idx])
+    return nullptr;
+
+  return tlb_host[idx] + (vaddr & 0xFFF);
+}
+
+uint32_t CPU::read32(uint32_t vaddr){
+  uint8_t* h = host_ptr(vaddr);
+  if (h)
+    return  (uint32_t)h[0]
+         | ((uint32_t)h[1] << 8)
+         | ((uint32_t)h[2] << 16)
+         | ((uint32_t)h[3] << 24);
+
+  return memory.fetch_word(resolve_address(vaddr));
+}
+
+uint16_t CPU::read16(uint32_t vaddr){
+  uint8_t* h = host_ptr(vaddr);
+  if (h)
+    return (uint16_t)((uint32_t)h[0] | ((uint32_t)h[1] << 8));
+
+  return memory.fetch_half(resolve_address(vaddr));
+}
+
+uint8_t CPU::read8(uint32_t vaddr){
+  uint8_t* h = host_ptr(vaddr);
+  if (h)
+    return h[0];
+
+  return memory.fetch_byte(resolve_address(vaddr));
+}
+
+void CPU::write32(uint32_t vaddr, uint32_t value){
+  uint8_t* h = host_ptr(vaddr);
+  if (h) {
+    h[0] = value & 0xFF;
+    h[1] = (value >> 8) & 0xFF;
+    h[2] = (value >> 16) & 0xFF;
+    h[3] = (value >> 24) & 0xFF;
+    return;
   }
 
-  uint32_t page_ppn = (l2_pte >> 10) & 0xFFFFF;
-  return (page_ppn << 12) + offset;
+  memory.store_word(resolve_address(vaddr), value);
+}
+
+void CPU::write16(uint32_t vaddr, uint16_t value){
+  uint8_t* h = host_ptr(vaddr);
+  if (h) {
+    h[0] = value & 0xFF;
+    h[1] = (value >> 8) & 0xFF;
+    return;
+  }
+
+  memory.store_half(resolve_address(vaddr), value);
+}
+
+void CPU::write8(uint32_t vaddr, uint8_t value){
+  uint8_t* h = host_ptr(vaddr);
+  if (h) {
+    h[0] = value;
+    return;
+  }
+
+  memory.store_byte(resolve_address(vaddr), value);
 }
 

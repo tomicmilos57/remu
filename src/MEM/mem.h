@@ -17,6 +17,8 @@ class MEM {
     void store_half(uint32_t address, uint16_t half);
     void store_word(uint32_t address, uint32_t word);
 
+    uint8_t* host_page(uint32_t paddr);
+
     ~MEM();
   private:
     class Module{

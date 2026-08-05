@@ -81,6 +81,35 @@ private:
   void tick_time();
   void check_timer_interrupt();
   uint32_t resolve_address(uint32_t vaddr);
+
+  static const uint32_t TLB_SIZE = 256;
+  static const uint32_t TLB_INVALID_TAG = 0xFFFFFFFF;
+
+  uint32_t tlb_tag[TLB_SIZE];
+  uint32_t tlb_ppn[TLB_SIZE];
+  uint8_t* tlb_host[TLB_SIZE];
+
+  void tlb_flush(){
+    for (uint32_t i = 0; i < TLB_SIZE; i++) {
+      tlb_tag[i]  = TLB_INVALID_TAG;
+      tlb_host[i] = nullptr;
+    }
+  }
+  void csr_write(uint32_t sel, uint32_t value){
+    csr.set(sel, value);
+    if (sel == 0x180) tlb_flush();
+  }
+
+  uint8_t* host_ptr(uint32_t vaddr);
+  uint32_t read32(uint32_t vaddr);
+  uint16_t read16(uint32_t vaddr);
+  uint8_t  read8 (uint32_t vaddr);
+  void write32(uint32_t vaddr, uint32_t value);
+  void write16(uint32_t vaddr, uint16_t value);
+  void write8 (uint32_t vaddr, uint8_t  value);
+
+  uint32_t read32_pa(uint32_t paddr){ return memory.fetch_word(paddr); }
+  void write32_pa(uint32_t paddr, uint32_t value){ memory.store_word(paddr, value); }
 };
 
 

@@ -55,35 +55,35 @@ int CPU::execute_instruction(instruction inst){
     case CPU::i_lb:
       {
         duration = 10;
-        regfile[rd] = static_cast<int32_t>(static_cast<int8_t>(memory.fetch_byte(resolve_address(regfile[rs1] + imm_se))));
+        regfile[rd] = static_cast<int32_t>(static_cast<int8_t>(read8(regfile[rs1] + imm_se)));
         pc += 4;
         break;
       }
     case CPU::i_lh:
       {
         duration = 20;
-        regfile[rd] = static_cast<int32_t>(static_cast<int16_t>(memory.fetch_half(resolve_address(regfile[rs1] + imm_se))));
+        regfile[rd] = static_cast<int32_t>(static_cast<int16_t>(read16(regfile[rs1] + imm_se)));
         pc += 4;
         break;
       }
     case CPU::i_lw:
       {
         duration = 40;
-        regfile[rd] = static_cast<int32_t>(memory.fetch_word(resolve_address(regfile[rs1] + imm_se)));
+        regfile[rd] = static_cast<int32_t>(read32(regfile[rs1] + imm_se));
         pc += 4;
         break;
       }
     case CPU::i_lbu:
       {
         duration = 10;
-        regfile[rd] = static_cast<int32_t>(memory.fetch_byte(resolve_address(regfile[rs1] + imm_se)));
+        regfile[rd] = static_cast<int32_t>(read8(regfile[rs1] + imm_se));
         pc += 4;
         break;
       }
     case CPU::i_lhu:
       {
         duration = 20;
-        regfile[rd] = static_cast<int32_t>(memory.fetch_half(resolve_address(regfile[rs1] + imm_se)));
+        regfile[rd] = static_cast<int32_t>(read16(regfile[rs1] + imm_se));
         pc += 4;
         break;
       }
@@ -257,21 +257,21 @@ int CPU::execute_instruction(instruction inst){
     case CPU::i_sb:
       {
         duration = 10;
-        memory.store_byte(resolve_address(regfile[rs1] + imm_store), regfile[rs2] & 0xFF);
+        write8(regfile[rs1] + imm_store, regfile[rs2] & 0xFF);
         pc += 4;
         break;
       }
     case CPU::i_sh:
       {
         duration = 20;
-        memory.store_half(resolve_address(regfile[rs1] + imm_store), regfile[rs2] & 0xFFFF);
+        write16(regfile[rs1] + imm_store, regfile[rs2] & 0xFFFF);
         pc += 4;
         break;
       }
     case CPU::i_sw:
       {
         duration = 40;
-        memory.store_word(resolve_address(regfile[rs1] + imm_store), regfile[rs2]);
+        write32(regfile[rs1] + imm_store, regfile[rs2]);
         pc += 4;
         break;
       }
@@ -351,6 +351,7 @@ int CPU::execute_instruction(instruction inst){
       }
     case CPU::i_sfence_vma:
       {
+        tlb_flush();
         pc += 4;
         break;
       }
@@ -407,7 +408,7 @@ int CPU::execute_instruction(instruction inst){
     case CPU::i_csrrw:
       {
         uint32_t temp = csr.read(csr_sel);
-        csr.set(csr_sel, regfile[rs1]);
+        csr_write(csr_sel, regfile[rs1]);
         regfile[rd] = temp;
 
         pc += 4;
@@ -416,7 +417,7 @@ int CPU::execute_instruction(instruction inst){
     case CPU::i_csrrs:
       {
         uint32_t temp = csr.read(csr_sel);
-        csr.set(csr_sel, temp | regfile[rs1]);
+        csr_write(csr_sel, temp | regfile[rs1]);
         regfile[rd] = temp;
 
         pc += 4;
@@ -425,7 +426,7 @@ int CPU::execute_instruction(instruction inst){
     case CPU::i_csrrc:
       {
         uint32_t temp = csr.read(csr_sel);
-        csr.set(csr_sel, temp & ~regfile[rs1]);
+        csr_write(csr_sel, temp & ~regfile[rs1]);
         regfile[rd] = temp;
 
         pc += 4;
@@ -434,7 +435,7 @@ int CPU::execute_instruction(instruction inst){
     case CPU::i_csrrwi:
       {
         uint32_t temp = csr.read(csr_sel);
-        csr.set(csr_sel, rs1);
+        csr_write(csr_sel, rs1);
         regfile[rd] = temp;
 
         pc += 4;
@@ -443,7 +444,7 @@ int CPU::execute_instruction(instruction inst){
     case CPU::i_csrrsi:
       {
         uint32_t temp = csr.read(csr_sel);
-        csr.set(csr_sel, temp | rs1);
+        csr_write(csr_sel, temp | rs1);
         regfile[rd] = temp;
 
         pc += 4;
@@ -452,7 +453,7 @@ int CPU::execute_instruction(instruction inst){
     case CPU::i_csrrci:
       {
         uint32_t temp = csr.read(csr_sel);
-        csr.set(csr_sel, temp & ~rs1);
+        csr_write(csr_sel, temp & ~rs1);
         regfile[rd] = temp;
 
         pc += 4;
@@ -464,9 +465,9 @@ int CPU::execute_instruction(instruction inst){
         duration = 80;
         uint32_t address = resolve_address(regfile[rs1]);
         uint32_t value2 = regfile[rs2];
-        uint32_t value_from_mem = memory.fetch_word(address);
+        uint32_t value_from_mem = read32_pa(address);
         regfile[rd] = value_from_mem;
-        memory.store_word(address, value2);
+        write32_pa(address,value2);
 
         pc += 4;
         break;
@@ -476,9 +477,9 @@ int CPU::execute_instruction(instruction inst){
         duration = 80;
         uint32_t address = resolve_address(regfile[rs1]);
         uint32_t value2 = regfile[rs2];
-        uint32_t value_from_mem = memory.fetch_word(address);
+        uint32_t value_from_mem = read32_pa(address);
         regfile[rd] = value_from_mem;
-        memory.store_word(address, value_from_mem + value2);
+        write32_pa(address,value_from_mem + value2);
 
         pc += 4;
         break;
@@ -488,9 +489,9 @@ int CPU::execute_instruction(instruction inst){
         duration = 80;
         uint32_t address = resolve_address(regfile[rs1]);
         uint32_t value2 = regfile[rs2];
-        uint32_t value_from_mem = memory.fetch_word(address);
+        uint32_t value_from_mem = read32_pa(address);
         regfile[rd] = value_from_mem;
-        memory.store_word(address, value_from_mem ^ value2);
+        write32_pa(address,value_from_mem ^ value2);
 
         pc += 4;
         break;
@@ -500,9 +501,9 @@ int CPU::execute_instruction(instruction inst){
         duration = 80;
         uint32_t address = resolve_address(regfile[rs1]);
         uint32_t value2 = regfile[rs2];
-        uint32_t value_from_mem = memory.fetch_word(address);
+        uint32_t value_from_mem = read32_pa(address);
         regfile[rd] = value_from_mem;
-        memory.store_word(address, value_from_mem & value2);
+        write32_pa(address,value_from_mem & value2);
 
         pc += 4;
         break;
@@ -512,9 +513,9 @@ int CPU::execute_instruction(instruction inst){
         duration = 80;
         uint32_t address = resolve_address(regfile[rs1]);
         uint32_t value2 = regfile[rs2];
-        uint32_t value_from_mem = memory.fetch_word(address);
+        uint32_t value_from_mem = read32_pa(address);
         regfile[rd] = value_from_mem;
-        memory.store_word(address, value_from_mem | value2);
+        write32_pa(address,value_from_mem | value2);
 
         pc += 4;
         break;
@@ -524,9 +525,9 @@ int CPU::execute_instruction(instruction inst){
         duration = 80;
         uint32_t address = resolve_address(regfile[rs1]);
         uint32_t value2 = regfile[rs2];
-        uint32_t value_from_mem = memory.fetch_word(address);
+        uint32_t value_from_mem = read32_pa(address);
         regfile[rd] = value_from_mem;
-        memory.store_word(address, (int32_t)value_from_mem < (int32_t)value2 ? value_from_mem : value2);
+        write32_pa(address,(int32_t)value_from_mem < (int32_t)value2 ? value_from_mem : value2);
 
         pc += 4;
         break;
@@ -536,9 +537,9 @@ int CPU::execute_instruction(instruction inst){
         duration = 80;
         uint32_t address = resolve_address(regfile[rs1]);
         uint32_t value2 = regfile[rs2];
-        uint32_t value_from_mem = memory.fetch_word(address);
+        uint32_t value_from_mem = read32_pa(address);
         regfile[rd] = value_from_mem;
-        memory.store_word(address, (int32_t)value_from_mem > (int32_t)value2 ? value_from_mem : value2);
+        write32_pa(address,(int32_t)value_from_mem > (int32_t)value2 ? value_from_mem : value2);
 
         pc += 4;
         break;
@@ -548,9 +549,9 @@ int CPU::execute_instruction(instruction inst){
         duration = 80;
         uint32_t address = resolve_address(regfile[rs1]);
         uint32_t value2 = regfile[rs2];
-        uint32_t value_from_mem = memory.fetch_word(address);
+        uint32_t value_from_mem = read32_pa(address);
         regfile[rd] = value_from_mem;
-        memory.store_word(address, value_from_mem < value2 ? value_from_mem : value2);
+        write32_pa(address,value_from_mem < value2 ? value_from_mem : value2);
 
         pc += 4;
         break;
@@ -560,9 +561,9 @@ int CPU::execute_instruction(instruction inst){
         duration = 80;
         uint32_t address = resolve_address(regfile[rs1]);
         uint32_t value2 = regfile[rs2];
-        uint32_t value_from_mem = memory.fetch_word(address);
+        uint32_t value_from_mem = read32_pa(address);
         regfile[rd] = value_from_mem;
-        memory.store_word(address, value_from_mem > value2 ? value_from_mem : value2);
+        write32_pa(address,value_from_mem > value2 ? value_from_mem : value2);
 
         pc += 4;
         break;
