@@ -6,6 +6,10 @@
 #include "HW/console.h"
 #include <iostream>
 
+#ifdef GDB_STUB
+#include "DBG/gdbstub.h"
+#endif
+
 int main(){
 
   MEM mem_map;
@@ -32,9 +36,16 @@ int main(){
 
   Console console(plic, uart);
 
+#ifdef GDB_STUB
+  GdbStub gdb(cpu, 1234);
+#endif
+
   //int count = 0;
   uint64_t cycles = 0;
   while (true) {
+#ifdef GDB_STUB
+    gdb.poll();
+#endif
     //cpu.execute();
     //if(count >= 10000) {
     //  console.simulate_input();

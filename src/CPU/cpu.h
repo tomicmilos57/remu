@@ -28,6 +28,12 @@ public:
   void set_breakpoint(uint32_t breakpoint_begin, uint32_t breakpoint_end);
 
   void external_interrupt();
+
+  uint32_t get_reg(int i) const       { return regfile[i]; }
+  void     set_reg(int i, uint32_t v) { regfile[i] = v; regfile[0] = 0; }
+  void     set_pc(uint32_t value)     { pc = value; }
+  bool debug_read_byte (uint32_t vaddr, uint8_t& out);
+  bool debug_write_byte(uint32_t vaddr, uint8_t value);
 private:
   enum instruction {
     i_lui, i_auipc,
@@ -81,6 +87,8 @@ private:
   void tick_time();
   void check_timer_interrupt();
   uint32_t resolve_address(uint32_t vaddr);
+  uint8_t* debug_host_ptr(uint32_t paddr);
+  bool debug_translate(uint32_t vaddr, uint32_t& paddr);
 
   static const uint32_t TLB_SIZE = 256;
   static const uint32_t TLB_INVALID_TAG = 0xFFFFFFFF;

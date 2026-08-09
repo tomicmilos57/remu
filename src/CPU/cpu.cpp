@@ -1,4 +1,5 @@
 #include "cpu.h"
+#include <cstring>
 #include <iostream>
 #include <iomanip>
 
@@ -539,5 +540,74 @@ void CPU::write8(uint32_t vaddr, uint8_t value){
   }
 
   memory.store_byte(resolve_address(vaddr), value);
+}
+
+uint8_t* CPU::debug_host_ptr(uint32_t paddr) {
+  uint8_t* page = memory.host_page(paddr & ~0xFFFu);
+  if (!page)
+    return nullptr;
+
+  return page + (paddr & 0xFFF);
+}
+
+bool CPU::debug_translate(uint32_t vaddr, uint32_t& paddr) {
+  if (csr.satp == 0) {
+    paddr = vaddr;
+    return true;
+  }
+
+  uint32_t vpn1 = (vaddr >> 22) & 0x3FF;
+  uint32_t vpn0 = (vaddr >> 12) & 0x3FF;
+
+  uint32_t root_ppn = csr.satp & 0x003FFFFF;
+
+  uint8_t* l1_ptr = debug_host_ptr((root_ppn << 12) + vpn1 * 4);
+  if (!l1_ptr)
+    return false;
+
+  uint32_t l1_pte;
+  memcpy(&l1_pte, l1_ptr, 4);
+  if ((l1_pte & 0x1) == 0)
+    return false;
+
+  uint32_t l1_ppn = (l1_pte >> 10) & 0xFFFFF;
+
+  uint8_t* l2_ptr = debug_host_ptr((l1_ppn << 12) + vpn0 * 4);
+  if (!l2_ptr)
+    return false;
+
+  uint32_t l2_pte;
+  memcpy(&l2_pte, l2_ptr, 4);
+  if ((l2_pte & 0x1) == 0 || ((l2_pte >> 1) & 0x7) == 0)
+    return false;
+
+  paddr = (((l2_pte >> 10) & 0xFFFFF) << 12) | (vaddr & 0xFFF);
+  return true;
+}
+
+bool CPU::debug_read_byte(uint32_t vaddr, uint8_t& out) {
+  uint32_t paddr;
+  if (!debug_translate(vaddr, paddr))
+    return false;
+
+  uint8_t* h = debug_host_ptr(paddr);
+  if (!h)
+    return false;
+
+  out = *h;
+  return true;
+}
+
+bool CPU::debug_write_byte(uint32_t vaddr, uint8_t value) {
+  uint32_t paddr;
+  if (!debug_translate(vaddr, paddr))
+    return false;
+
+  uint8_t* h = debug_host_ptr(paddr);
+  if (!h)
+    return false;
+
+  *h = value;
+  return true;
 }
 
